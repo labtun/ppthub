@@ -29,4 +29,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$env:GITHUB_REF_NAME" dist/PptClient-win-x64.zip dist/PptClient-win-x64-self-contained.zip --verify-tag --generate-notes
+          $tag = $env:GITHUB_REF_NAME
+          # 两个 workflow 共用同一个 tag，创建 release 时避免并发冲突
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) { gh release create $tag --verify-tag --generate-notes }
+          gh release upload $tag dist/PptClient-win-x64.zip dist/PptClient-win-x64-self-contained.zip --clobber

@@ -37,14 +37,29 @@ jobs:
         env:
           CGO_ENABLED: 0
         run: |
-          cd ppt-server
           mkdir -p dist
+          # 可选：单独的前端静态包
+          (cd ppt-manager/dist && zip -qr ../../dist/ppt-manager-web.zip .)
 
-          GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/ppt-server-linux-amd64 .
-          GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/ppt-server-linux-arm64 .
+          cd ppt-server
+          build() {
+            local goos="$1" goarch="$2" goarm="$3" out="$4"
+            if [ -n "$goarm" ]; then
+              GOOS="$goos" GOARCH="$goarch" GOARM="$goarm" go build -trimpath -ldflags="-s -w" -o "dist/$out" .
+            else
+              GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags="-s -w" -o "dist/$out" .
+            fi
+            zip -jq "../dist/${out%.exe}.zip" "dist/$out"
+          }
+          build linux amd64 "" ppt-server-linux-amd64
+          build linux arm64 "" ppt-server-linux-arm64
+          build linux arm 7 ppt-server-linux-armv7
+          build windows amd64 "" ppt-server-windows-amd64.exe
 
       - name: Publish Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$GITHUB_REF_NAME" ppt-server/dist/* --verify-tag --generate-notes
+          # 两个 workflow 共用同一个 tag，创建 release 时避免并发冲突
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes || true
+          gh release upload "$GITHUB_REF_NAME" --clobber dist/ppt-server-linux-amd64.zip dist/ppt-server-linux-arm64.zip dist/ppt-server-linux-armv7.zip dist/ppt-server-windows-amd64.zip dist/ppt-manager-web.zip
