@@ -1,0 +1,32 @@
+name: CSharp Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '9.0.x'
+
+      # 复用本地发布脚本：同时生成框架依赖与自包含两个版本
+      #   dist/PptClient-win-x64.zip                   框架依赖
+      #   dist/PptClient-win-x64-self-contained.zip    自包含
+      - name: Publish
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ppt-client/scripts/publish.ps1
+
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$env:GITHUB_REF_NAME" dist/PptClient-win-x64.zip dist/PptClient-win-x64-self-contained.zip --verify-tag --generate-notes

@@ -1,0 +1,50 @@
+name: Go Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: ppt-server/go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ppt-manager/package-lock.json
+
+      - name: Build manager
+        run: |
+          cd ppt-manager
+          npm ci
+          npm run build
+          rm -rf ../ppt-server/web/dist
+          cp -r dist ../ppt-server/web/dist
+
+      - name: Build
+        env:
+          CGO_ENABLED: 0
+        run: |
+          cd ppt-server
+          mkdir -p dist
+
+          GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/ppt-server-linux-amd64 .
+          GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/ppt-server-linux-arm64 .
+
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" ppt-server/dist/* --verify-tag --generate-notes
