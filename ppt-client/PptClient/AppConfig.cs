@@ -15,6 +15,8 @@ public class AppConfig
     public string PlayerArgs { get; set; } = "";
     public bool AutoReplay { get; set; } = false;
     public int RelaunchDelaySeconds { get; set; } = 10;
+    public bool IdleMinimize { get; set; } = true;
+    public int IdleMinimizeSeconds { get; set; } = 30;
     public bool StartWithWindows { get; set; } = true;
     public string LastContentId { get; set; } = "";
     public string LastContentFile { get; set; } = "";

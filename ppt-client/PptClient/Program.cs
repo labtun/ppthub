@@ -71,6 +71,7 @@ internal static class Program
         Line("PlayerMode: " + PlayerLocator.ModeName(mode));
         Line("Player: " + (player == null ? "(not found)" : player.Path + " [" + player.Kind + "]"));
         Line("AutoReplay: " + cfg.AutoReplay + " (" + Math.Clamp(cfg.RelaunchDelaySeconds, 1, 3600) + "s)");
+        Line("IdleMinimize: " + cfg.IdleMinimize + " (" + Math.Clamp(cfg.IdleMinimizeSeconds, 1, 3600) + "s)");
         Line("StartWithWindows: " + cfg.StartWithWindows + " (registry=" + StartupManager.IsEnabled() + ")");
         Line("ServerUrl: " + cfg.NormalizedServerUrl());
         Line("DefaultPpt: " + cfg.DefaultPptPath);

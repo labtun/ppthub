@@ -21,6 +21,8 @@ public class ConfigForm : Form
     private readonly RadioButton _modeWps = new() { Text = "WPS 演示", AutoSize = true };
     private readonly CheckBox _autoReplay = new() { Text = "播放结束后自动重新播放", AutoSize = true };
     private readonly NumericUpDown _delay = new() { Minimum = 1, Maximum = 3600, Width = 64 };
+    private readonly CheckBox _idleMinimize = new() { Text = "无操作时自动最小化配置界面", AutoSize = true };
+    private readonly NumericUpDown _idleDelay = new() { Minimum = 1, Maximum = 3600, Width = 64 };
     private readonly CheckBox _startup = new() { Text = "开机自动启动客户端（登录 Windows 后自动运行）", AutoSize = true };
 
     private readonly Button _copyBtn = NewButton("复制");
@@ -37,8 +39,11 @@ public class ConfigForm : Form
     private readonly ToolStripStatusLabel _deviceLabel = new();
     private readonly ToolStripStatusLabel _versionLabel = new();
     private readonly System.Windows.Forms.Timer _statusTimer = new() { Interval = 1000 };
+    private readonly System.Windows.Forms.Timer _idleTimer = new() { Interval = 1000 };
+    private readonly InputActivityFilter _activityFilter;
 
     private DateTime _messageAt = DateTime.MinValue;
+    private long _lastActivityTick = Environment.TickCount64;
 
     public ConfigForm(AppConfig cfg, string deviceCode, ClientService service)
     {
@@ -49,7 +54,7 @@ public class ConfigForm : Form
         Text = "PPT 客户端设置";
         Icon = AppIcon.Window;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(780, 560);
+        ClientSize = new Size(780, 610);
         MinimumSize = Size;
         MaximizeBox = false;
         AutoScaleDimensions = new SizeF(96F, 96F);
@@ -65,9 +70,20 @@ public class ConfigForm : Form
         LoadValues(cfg, mode);
         WireEvents();
 
+        _activityFilter = new InputActivityFilter(NoteActivity);
+        Application.AddMessageFilter(_activityFilter);
+        Activated += (_, _) => NoteActivity();
+        _idleTimer.Tick += (_, _) => CheckIdle();
+        _idleTimer.Start();
+
         _statusTimer.Tick += (_, _) => RefreshStatus();
         _statusTimer.Start();
-        FormClosed += (_, _) => _statusTimer.Dispose();
+        FormClosed += (_, _) =>
+        {
+            _statusTimer.Dispose();
+            _idleTimer.Dispose();
+            Application.RemoveMessageFilter(_activityFilter);
+        };
 
         RefreshStatus();
         ShowMessage("修改设置后点击「保存」或按 Ctrl+S 生效");
@@ -121,7 +137,7 @@ public class ConfigForm : Form
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             ColumnCount = 1,
-            RowCount = 4,
+            RowCount = 5,
             Padding = new Padding(12, 10, 12, 10),
             BackColor = SystemColors.Control,
         };
@@ -129,11 +145,13 @@ public class ConfigForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         root.Controls.Add(BuildConnectionGroup(), 0, 0);
         root.Controls.Add(BuildPlaybackGroup(), 0, 1);
-        root.Controls.Add(BuildStartupGroup(), 0, 2);
+        root.Controls.Add(BuildInterfaceGroup(), 0, 2);
+        root.Controls.Add(BuildStartupGroup(), 0, 3);
         return root;
     }
 
@@ -270,6 +288,55 @@ public class ConfigForm : Form
         return group;
     }
 
+    private GroupBox BuildInterfaceGroup()
+    {
+        var group = NewGroup("界面");
+        var panel = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Margin = new Padding(0),
+        };
+        var row = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            Margin = new Padding(0),
+        };
+        _idleMinimize.Margin = new Padding(0, 3, 0, 0);
+        _idleMinimize.TabIndex = 0;
+        row.Controls.Add(_idleMinimize);
+        row.Controls.Add(new Label
+        {
+            Text = "超时",
+            AutoSize = true,
+            Margin = new Padding(18, 5, 4, 0),
+        });
+        _idleDelay.Margin = new Padding(0, 1, 4, 0);
+        _idleDelay.TabIndex = 1;
+        row.Controls.Add(_idleDelay);
+        row.Controls.Add(new Label
+        {
+            Text = "秒",
+            AutoSize = true,
+            Margin = new Padding(0, 5, 0, 0),
+        });
+        panel.Controls.Add(row);
+        panel.Controls.Add(new Label
+        {
+            Text = "连续无操作达到设定秒数后自动最小化，避免遮挡播放画面；欢迎页和网页模式窗口不受影响。",
+            AutoSize = true,
+            ForeColor = SystemColors.GrayText,
+            Margin = new Padding(0, 6, 0, 0),
+        });
+        group.Controls.Add(panel);
+        return group;
+    }
+
     private GroupBox BuildStartupGroup()
     {
         var group = NewGroup("启动");
@@ -378,6 +445,9 @@ public class ConfigForm : Form
         _autoReplay.Checked = cfg.AutoReplay;
         _delay.Value = Math.Clamp(cfg.RelaunchDelaySeconds, (int)_delay.Minimum, (int)_delay.Maximum);
         _delay.Enabled = _autoReplay.Checked;
+        _idleMinimize.Checked = cfg.IdleMinimize;
+        _idleDelay.Value = Math.Clamp(cfg.IdleMinimizeSeconds, (int)_idleDelay.Minimum, (int)_idleDelay.Maximum);
+        _idleDelay.Enabled = _idleMinimize.Checked;
         _startup.Checked = cfg.StartWithWindows || StartupManager.IsEnabled();
 
         _server.PlaceholderText = "http://192.168.1.10:8080";
@@ -391,6 +461,7 @@ public class ConfigForm : Form
         _modePpt.CheckedChanged += (_, _) => { if (_modePpt.Checked) OnModeChanged(PlayerKind.PowerPoint); };
         _modeWps.CheckedChanged += (_, _) => { if (_modeWps.Checked) OnModeChanged(PlayerKind.Wps); };
         _autoReplay.CheckedChanged += (_, _) => _delay.Enabled = _autoReplay.Checked;
+        _idleMinimize.CheckedChanged += (_, _) => _idleDelay.Enabled = _idleMinimize.Checked;
 
         _copyBtn.Click += (_, _) => CopyDeviceCode();
         _testBtn.Click += async (_, _) => await TestConnectionAsync();
@@ -485,6 +556,8 @@ public class ConfigForm : Form
         _cfg.PlayerArgs = _args.Text.Trim();
         _cfg.AutoReplay = _autoReplay.Checked;
         _cfg.RelaunchDelaySeconds = (int)_delay.Value;
+        _cfg.IdleMinimize = _idleMinimize.Checked;
+        _cfg.IdleMinimizeSeconds = (int)_idleDelay.Value;
         _cfg.StartWithWindows = _startup.Checked;
         _cfg.DeviceCode = _deviceCode;
         _cfg.Save();
@@ -608,6 +681,44 @@ public class ConfigForm : Form
         _message.Text = text;
         _message.ForeColor = color ?? SystemColors.ControlText;
         _messageAt = DateTime.UtcNow;
+    }
+
+    private void NoteActivity()
+    {
+        _lastActivityTick = Environment.TickCount64;
+    }
+
+    // 配置界面闲置一段时间后自动最小化，避免长时间遮挡播放画面。
+    private void CheckIdle()
+    {
+        if (!_cfg.IdleMinimize || !Visible || WindowState != FormWindowState.Normal)
+        {
+            NoteActivity();
+            return;
+        }
+        var seconds = Math.Clamp(_cfg.IdleMinimizeSeconds, 1, 3600);
+        if (Environment.TickCount64 - _lastActivityTick < seconds * 1000L) return;
+        Logger.Info($"配置界面 {seconds} 秒无操作，自动最小化");
+        WindowState = FormWindowState.Minimized;
+    }
+
+    private sealed class InputActivityFilter : IMessageFilter
+    {
+        private readonly Action _onActivity;
+
+        public InputActivityFilter(Action onActivity) => _onActivity = onActivity;
+
+        public bool PreFilterMessage(ref Message m)
+        {
+            if (IsInputMessage(m.Msg)) _onActivity();
+            return false;
+        }
+
+        // 键盘、客户区鼠标与非客户区（标题栏、边框）鼠标消息均视为界面操作。
+        private static bool IsInputMessage(int msg) =>
+            (msg >= 0x0100 && msg <= 0x0109) ||
+            (msg >= 0x0200 && msg <= 0x020E) ||
+            (msg >= 0x00A0 && msg <= 0x00AD);
     }
 
     private static GroupBox NewGroup(string text) => new()
