@@ -1,0 +1,6 @@
+<Project>
+  <!-- 客户端程序、守护进程与更新程序共用同一个版本号，升级包版本比较以此为准。 -->
+  <PropertyGroup>
+    <Version>1.0.2</Version>
+  </PropertyGroup>
+</Project>

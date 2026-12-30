@@ -15,14 +15,19 @@ public static class UpdateManager
 
     public static void LaunchUpdater(string zip)
     {
+        if (!TryLaunchUpdater(zip)) LaunchSelf();
+    }
+
+    // 仅尝试启动更新程序，失败时返回 false，由调用方决定后续动作（重启时退回普通重启，启动时继续用旧版本）。
+    public static bool TryLaunchUpdater(string zip)
+    {
         var baseDir = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
         var updater = Path.Combine(baseDir, "PptClient.Updater.exe");
         var mainExe = Environment.ProcessPath ?? Path.Combine(baseDir, "PptClient.exe");
         if (!File.Exists(updater))
         {
-            Logger.Error("未找到 PptClient.Updater.exe，改为普通重启");
-            LaunchSelf();
-            return;
+            Logger.Error("未找到 PptClient.Updater.exe，无法启动更新程序");
+            return false;
         }
         try
         {
@@ -46,11 +51,12 @@ public static class UpdateManager
                 CreateNoWindow = true,
                 WorkingDirectory = tempDir,
             });
+            return true;
         }
         catch (Exception ex)
         {
             Logger.Error("启动更新程序失败", ex);
-            LaunchSelf();
+            return false;
         }
     }
 

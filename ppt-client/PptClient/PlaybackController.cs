@@ -341,7 +341,19 @@ public class PlaybackController : IDisposable
         }
         finally
         {
-            p.Dispose();
+            // 不能持有 _gate 调用 Process.Dispose：播放器退出事件的线程可能正阻塞在 OnPlayerExited 等待 _gate，
+            // 而 Dispose 会等待事件回调结束，双方互相等待会死锁（重启客户端时卡死在退出流程）。
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    p.Dispose();
+                }
+                catch
+                {
+                    // ignore
+                }
+            });
         }
     }
 

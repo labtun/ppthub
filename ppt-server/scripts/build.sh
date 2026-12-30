@@ -56,5 +56,9 @@ zip_one dist/ppt-server-linux-arm64 ppt-server-linux-arm64 ppt-server-linux-arm6
 zip_one dist/ppt-server-linux-armv7 ppt-server-linux-armv7 ppt-server-linux-armv7
 zip_one dist/ppt-server-windows-amd64.exe ppt-server-windows-amd64.exe ppt-server-windows-amd64
 
+echo "==> 更新解压目录"
+mkdir -p "$RELEASE/ppt-server-linux-amd64"
+cp -f "$ROOT/dist/ppt-server-linux-amd64" "$RELEASE/ppt-server-linux-amd64/ppt-server-linux-amd64"
+
 echo "==> 完成，产物在 $ROOT/dist 与 $RELEASE"
 ls -lh "$ROOT/dist"

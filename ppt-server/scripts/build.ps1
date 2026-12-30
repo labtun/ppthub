@@ -49,5 +49,11 @@ foreach ($t in $targets) {
     Write-Host ("    {0} ({1:N1} MB)" -f $Zip, ((Get-Item $Zip).Length / 1MB))
 }
 
+Write-Host "==> Updating unpacked dist"
+# 同步覆盖解压目录，方便直接从仓库根目录 dist 运行或替换。
+$Unpacked = Join-Path $Release "ppt-server-linux-amd64"
+New-Item -ItemType Directory -Force -Path $Unpacked | Out-Null
+Copy-Item (Join-Path $Dist "ppt-server-linux-amd64") $Unpacked -Force
+
 Write-Host "==> Done: $Dist"
 Get-ChildItem $Dist | Format-Table Name, Length

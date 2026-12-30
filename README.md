@@ -127,7 +127,7 @@
 - **内容库**：上传 PPT，按内容 ID 缓存并下发到一台或多台终端，已下载过不会重复下载
 - **远程文档**：查看、重命名、删除终端 `文档\ppt-rc` 下的 PPT，或上传到内容库
 - **地图**：拖拽标注设备位置，点击查看对应屏幕
-- **升级**：上传客户端升级包 zip 并填写版本号，客户端下次重启时自动更新
+- **升级**：上传客户端升级包 zip 并填写版本号；在线终端自动下载，点击升级页“重启在线客户端”或设备详情“重启客户端”立即替换生效，终端下次重启也会自动应用（1.0.2 及以上客户端）
 - **设置**：修改密码、配置首页/页面顶部公告
 
 游客只读，不能修改、控制或下载。
@@ -138,13 +138,13 @@
 
 | 项目 | 打包命令 | 产物 |
 | --- | --- | --- |
-| Go 服务端（含内嵌前端） | `.\scripts\server\publish.ps1` 或 `bash ppt-server/scripts/build.sh` | `dist/ppt-server-<平台>.zip` ×4（Windows / Linux amd64 / arm64 / armv7） |
+| Go 服务端（含内嵌前端） | `.\scripts\server\publish.ps1` 或 `bash ppt-server/scripts/build.sh` | `dist/ppt-server-<平台>.zip` ×4（Windows / Linux amd64 / arm64 / armv7），并同步覆盖 `dist/ppt-server-linux-amd64/ppt-server-linux-amd64` |
 | 前端（管理端） | `.\scripts\manager\publish.ps1` | `dist/ppt-manager-web.zip`（可选，服务端已内嵌前端） |
 | 客户端 | `.\scripts\client\publish.ps1` | `dist/PptClient-win-x64.zip`、`dist/PptClient-win-x64-self-contained.zip` |
 
 发布客户端前请先退出正在运行的 `PptClient.exe` 与 `PptClient.Watchdog.exe`，否则 `dist\client` 被占用会导致发布失败。
 
-客户端升级包：取 `dist/client/` 目录内容压缩为 zip（根目录直接是 `PptClient.exe` 等文件）上传到管理端升级页，包内程序版本号必须高于当前版本。
+客户端升级包：取 `dist/client/` 目录内容压缩为 zip（根目录直接是 `PptClient.exe` 等文件）上传到管理端升级页。版本号集中定义在 `ppt-client/Directory.Build.props`（客户端三个项目共用），上传时填写的版本号须为纯数字、与包内程序版本一致且高于终端当前版本；在线终端收到更新后自动下载，可通过升级页“重启在线客户端”或设备详情“重启客户端”立即生效，终端下次重启也会自动应用（1.0.2 及以上客户端支持；更早的旧客户端需先点一次“重启客户端”）。
 
 本地开发时一条命令构建前端并启动前后端（单端口，管理端页面由服务端内嵌提供）：
 

@@ -565,7 +565,7 @@ public class ClientService : IDisposable
                 SetStatus("正在下载客户端更新 " + update.Version);
                 await _server.DownloadClientUpdateAsync(dest, CancellationToken.None);
                 Logger.Info("客户端更新已下载: " + dest);
-                SetStatus("更新已下载，重启后生效");
+                SetStatus("更新已下载，需重启客户端后生效");
             }
             catch (Exception ex)
             {

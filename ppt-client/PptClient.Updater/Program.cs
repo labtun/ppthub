@@ -115,6 +115,32 @@ internal static class Program
         catch (Exception ex)
         {
             Log("更新失败: " + ex);
+            // 删除有问题的升级包，避免每次启动反复尝试；并重新拉起旧版本客户端，避免客户端无人运行。
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(zip) && File.Exists(zip)) File.Delete(zip);
+            }
+            catch
+            {
+                // ignore
+            }
+            try
+            {
+                if (string.IsNullOrWhiteSpace(exe) && !string.IsNullOrWhiteSpace(dir)) exe = Path.Combine(dir, "PptClient.exe");
+                if (!string.IsNullOrWhiteSpace(dir) && !string.IsNullOrWhiteSpace(exe) && File.Exists(exe))
+                {
+                    Log("更新失败，启动原客户端 " + exe);
+                    Process.Start(new ProcessStartInfo(exe)
+                    {
+                        UseShellExecute = true,
+                        WorkingDirectory = dir,
+                    });
+                }
+            }
+            catch (Exception startEx)
+            {
+                Log("重新启动客户端失败: " + startEx);
+            }
         }
     }
 

@@ -18,9 +18,17 @@ internal static class Program
         }
 
         using var mutex = new Mutex(false, @"Local\PptClient.Main");
-        if (!mutex.WaitOne(0))
+        try
         {
-            return;
+            // 重启时旧进程可能还在关闭播放器，新进程稍等片刻再接管，避免误判已有实例而直接退出。
+            if (!mutex.WaitOne(TimeSpan.FromSeconds(15)))
+            {
+                return;
+            }
+        }
+        catch (AbandonedMutexException)
+        {
+            // 旧进程异常结束时互斥量被放弃，当前进程已获得所有权。
         }
 
         try
@@ -33,6 +41,8 @@ internal static class Program
         }
 
         Logger.Info("客户端启动，设备码 " + code);
+        // 已下载的升级包在启动时自动应用（覆盖程序目录后由更新程序重新拉起新版本）。
+        if (TryApplyPendingUpdate()) return;
         StartupManager.Apply(cfg.StartWithWindows);
         PowerPointCompat.DisableSafeModePrompt();
         WatchdogManager.EnsureRunning(Environment.ProcessId);
@@ -44,6 +54,33 @@ internal static class Program
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
         Application.Run(new TrayAppContext(cfg, code));
         Logger.Info("客户端退出");
+    }
+
+    private static bool TryApplyPendingUpdate()
+    {
+        var zip = UpdateManager.PendingPackage();
+        if (zip == null) return false;
+
+        var current = typeof(Program).Assembly.GetName().Version ?? new Version(0, 0);
+        var current3 = new Version(current.Major, current.Minor, Math.Max(current.Build, 0));
+        if (!Version.TryParse(Path.GetFileNameWithoutExtension(zip), out var pending) || pending <= current3)
+        {
+            Logger.Info("清理过期或无法识别的升级包: " + zip);
+            try
+            {
+                File.Delete(zip);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("删除过期升级包失败", ex);
+            }
+            return false;
+        }
+
+        Logger.Info("发现待应用升级包 " + pending + "，启动更新程序: " + zip);
+        if (UpdateManager.TryLaunchUpdater(zip)) return true;
+        Logger.Info("更新程序未能启动，继续使用当前版本");
+        return false;
     }
 
     private static void RunDiagnostics(AppConfig cfg, string code, bool register)

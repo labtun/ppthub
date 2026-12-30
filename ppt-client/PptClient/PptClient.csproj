@@ -8,7 +8,6 @@
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>PptClient</AssemblyName>
     <RootNamespace>PptClient</RootNamespace>
-    <Version>1.0.1</Version>
     <ApplicationIcon>..\ppt.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <AllowedReferenceRelatedFileExtensions>.pdb</AllowedReferenceRelatedFileExtensions>

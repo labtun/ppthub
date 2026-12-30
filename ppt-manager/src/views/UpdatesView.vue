@@ -17,6 +17,7 @@ const version = ref('')
 const uploadError = ref('')
 const uploading = ref(false)
 const deletingId = ref('')
+const restarting = ref(false)
 
 const totalSize = computed(() =>
   updates.value.reduce((sum, item) => sum + (Number(item.size) || 0), 0)
@@ -107,6 +108,41 @@ async function removeUpdate(item) {
   }
 }
 
+async function restartOnlineClients() {
+  if (restarting.value) return
+  restarting.value = true
+  try {
+    const data = await api.get('/api/devices')
+    const online = (Array.isArray(data && data.devices) ? data.devices : []).filter((item) => item.online)
+    if (!online.length) {
+      toast('当前没有在线客户端', 'error')
+      return
+    }
+    if (
+      !window.confirm(
+        `将向 ${online.length} 台在线终端发送“重启客户端”指令，已下载的升级包会在重启时应用。继续？`
+      )
+    ) {
+      return
+    }
+    const result = await api.post('/api/devices/batch', {
+      action: 'restart_client',
+      ids: online.map((item) => item.id)
+    })
+    const sent = Number(result && result.sent) || 0
+    const failed = Number(result && result.failed) || 0
+    if (sent > 0) toast(`已向 ${sent} 台设备发送重启客户端指令`)
+    if (failed > 0) {
+      const first = (result && result.results ? result.results : []).find((item) => !item.ok)
+      toast(`${failed} 台设备失败${first && first.error ? `：${first.error}` : ''}`, 'error')
+    }
+  } catch (err) {
+    toast(errorText(err), 'error')
+  } finally {
+    restarting.value = false
+  }
+}
+
 function downloadUrl(item) {
   return `/api/client-updates/${encodeURIComponent(item.id)}/file`
 }
@@ -126,6 +162,11 @@ function downloadUrl(item) {
           <Icon name="refresh" :size="17" />
           刷新
         </button>
+        <button class="btn btn-secondary" type="button" :disabled="restarting" @click="restartOnlineClients">
+          <span v-if="restarting" class="spinner"></span>
+          <Icon v-else name="restart" :size="17" />
+          重启在线客户端
+        </button>
         <button class="btn btn-primary" type="button" @click="openUpload">
           <Icon name="upload" :size="17" />
           上传升级包
@@ -135,7 +176,21 @@ function downloadUrl(item) {
 
     <div class="alert alert-info update-note">
       <Icon name="info" :size="17" />
-      <span>上传新版本后，客户端重连时会收到更新信息；需要重启客户端后生效，更新失败时客户端继续使用旧版本。</span>
+      <div class="update-steps">
+        <strong>如何让客户端升级到新版本：</strong>
+        <ol>
+          <li>
+            上传新版本升级包（取 <code>dist/client/</code> 目录内容压缩为 zip，根目录直接是
+            <code>PptClient.exe</code> 等文件），版本号须与包内程序版本一致（纯数字，如
+            <code>1.0.2</code>），且高于终端当前的客户端版本。
+          </li>
+          <li>在线终端收到更新信息后自动下载；离线终端下次上线后自动下载。</li>
+          <li>
+            下载完成后，到「设备」列表进入对应设备，在“设备控制 → 电源与维护”中逐个点击“重启客户端”（或直接点击上方“重启在线客户端”批量重启），客户端才会重启并替换为新版本；1.0.2 及以上客户端在重启电脑或重新打开客户端时也会自动应用已下载的更新，更早的旧客户端必须手动重启一次。
+          </li>
+        </ol>
+        <span class="update-steps-note">更新失败时客户端会继续使用旧版本，清理修复后可重新上传同版本号的升级包。</span>
+      </div>
     </div>
 
     <div v-if="loadError" class="alert alert-error" role="alert">
@@ -208,10 +263,10 @@ function downloadUrl(item) {
             class="input"
             type="text"
             maxlength="40"
-            placeholder="例如：1.0.1"
+            placeholder="例如：1.0.2"
             :disabled="uploading"
           />
-          <span class="hint">版本号需与客户端程序版本对应，设备将获取最新上传的升级包。</span>
+          <span class="hint">版本号需与客户端程序版本一致（纯数字，如 1.0.2），且高于终端当前版本，客户端才会下载更新。</span>
         </div>
 
         <div class="field">
@@ -284,6 +339,33 @@ function downloadUrl(item) {
 
 .update-note {
   margin-bottom: 14px;
+}
+
+.update-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.update-steps ol {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.update-steps code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.06);
+  font-size: 12px;
+}
+
+.update-steps-note {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .update-list {

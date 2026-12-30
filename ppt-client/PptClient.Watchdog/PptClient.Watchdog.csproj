@@ -7,7 +7,6 @@
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>PptClient.Watchdog</AssemblyName>
     <RootNamespace>PptClient.Watchdog</RootNamespace>
-    <Version>1.0.1</Version>
     <ApplicationIcon>..\ppt.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
