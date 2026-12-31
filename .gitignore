@@ -23,6 +23,7 @@ dist/
 # 内部设计文档（不纳入 git）
 .agents/docs/
 docs/
+AGENTS.md
 
 # 编辑器 / 系统临时文件
 .idea/
